@@ -17,8 +17,35 @@ WORKSPACE := AppName.xcworkspace
 DESTINATION ?= platform=iOS Simulator,name=iPhone 17 Pro
 CONFIGURATION ?= Debug
 
+WATCH_SCHEME ?= AppNameWatchApp
+# 워치 시뮬레이터 디바이스 목록은 머신마다 다르므로(로컬과 CI 러너의 세대가 다르다)
+# 디바이스명을 박으면 한쪽이 반드시 깨진다 → generic 목적지로 컴파일만 검증한다.
+WATCH_DESTINATION ?= generic/platform=watchOS Simulator
+
 MISE ?= mise
 TUIST := $(MISE) exec -- tuist
+
+# 빌드 번호 — 배포 브랜치(`release/1.0.0/99` · `testflight/external/1.0.0/99`)의
+# 끝 숫자를 그대로 쓴다.
+# 매니페스트(Tuist/ProjectDescriptionHelpers/Settings+Recommended.swift)가 이 값을
+# CURRENT_PROJECT_VERSION 으로 읽으므로, 브랜치만 규칙대로 자르면 아카이브 전에 따로 넘길 게 없다.
+# 배포 브랜치가 아니면 빈 값 → 내보내지 않고 매니페스트 기본값 1(로컬 개발용)로 떨어진다.
+# `TUIST_BUILD_NUMBER=96 make generate` 로 직접 주면 그쪽이 우선한다(?= 라 덮어쓰지 않는다).
+# CI_BRANCH 는 Xcode Cloud 가 주는 값 — 거기선 HEAD 가 detached 라 git 으로는 브랜치명이 안 나온다.
+BRANCH := $(if $(CI_BRANCH),$(CI_BRANCH),$(shell git rev-parse --abbrev-ref HEAD 2>/dev/null))
+TUIST_BUILD_NUMBER ?= $(shell printf '%s' '$(BRANCH)' | sed -nE 's,^(release|testflight/external)/([0-9.]+/)?([0-9]+)$$,\3,p')
+#
+# 하한 — 같은 MARKETING_VERSION 안에서 번호가 겹치면 업로드가 거부되므로, 이전 배포 번호를
+# 다시 쓰지 않는다. 브랜치명을 잘못 자르면 아카이브는 통과하고 업로드에서야 터지니
+# (Xcode Cloud 면 러너 시간을 통째로 날린다) generate 시점에 먼저 막는다.
+# 배포를 거듭하면 마지막으로 쓴 번호 + 1 로 올려 둔다.
+MIN_BUILD_NUMBER := 1
+ifneq ($(strip $(TUIST_BUILD_NUMBER)),)
+ifneq ($(shell [ "$(TUIST_BUILD_NUMBER)" -ge $(MIN_BUILD_NUMBER) ] 2>/dev/null && echo ok),ok)
+$(error 빌드 번호 $(TUIST_BUILD_NUMBER) 는 사용할 수 없다 — $(MIN_BUILD_NUMBER) 이상이어야 한다. 배포 브랜치명을 확인하거나 TUIST_BUILD_NUMBER 를 직접 넘겨라)
+endif
+export TUIST_BUILD_NUMBER
+endif
 
 # ──────────────────────────────────────────────────────────────
 # Help
@@ -33,6 +60,7 @@ help: ## 이 도움말 출력
 	@echo "환경 변수 오버라이드 예시:"
 	@echo "  make pick                                     # 스킴 골라서 빌드 (대화형)"
 	@echo "  make test-pick                                # 스킴 골라서 테스트 (대화형)"
+	@echo "  make build-watch                              # watchOS 앱 빌드 (generic 목적지)"
 	@echo "  make build SCHEME=AuthDomain                  # 모듈 단위 빌드"
 	@echo "  make test  SCHEME=AuthDomain                  # 모듈 단위 테스트"
 	@echo "  make test  DESTINATION='platform=iOS Simulator,name=iPhone 17'"
@@ -114,6 +142,15 @@ build: ## 빌드 ($(CONFIGURATION))
 		-scheme $(SCHEME) \
 		-configuration $(CONFIGURATION) \
 		-destination "$(DESTINATION)" \
+		build
+
+.PHONY: build-watch
+build-watch: ## watchOS 앱 빌드 ($(WATCH_SCHEME))
+	@xcodebuild \
+		-workspace $(WORKSPACE) \
+		-scheme $(WATCH_SCHEME) \
+		-configuration $(CONFIGURATION) \
+		-destination "$(WATCH_DESTINATION)" \
 		build
 
 .PHONY: pick

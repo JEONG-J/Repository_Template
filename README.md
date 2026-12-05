@@ -52,18 +52,19 @@
 | 주제 | 문서 |
 |------|------|
 | 🏗️ 아키텍처 | [architecture.md](docs/claude/architecture.md) |
-| 📐 절대 규칙 & 코딩 컨벤션 | [CLAUDE.md](CLAUDE.md) · [coding-style.md](docs/claude/coding-style.md) |
+| 📐 핵심 규칙 & 코딩 컨벤션 | [CLAUDE.md](CLAUDE.md) · [coding-style.md](docs/claude/coding-style.md) |
 | ⚠️ 에러 처리 | [architecture.md › 에러 처리](docs/claude/architecture.md) |
 | 🌐 네트워크 & DTO 디코딩 | [network-router.md](docs/claude/network-router.md) · [response-dto-decoding.md](docs/claude/response-dto-decoding.md) |
 | 🎨 디자인 시스템 | [design-system.md](docs/claude/design-system.md) |
 | 🧱 모듈 구조 (Tuist) | [build-and-modules.md](docs/claude/build-and-modules.md) |
 | ⚙️ 빌드 & 실행 | [AppName/MAKEFILE_GUIDE.md](AppName/MAKEFILE_GUIDE.md) |
 | 🔀 Git 워크플로우 | [git-workflow.md](docs/claude/git-workflow.md) |
+| 🚀 배포 (TestFlight · App Store) | [git-workflow.md › 배포 브랜치 전략](docs/claude/git-workflow.md) · [deploy-ios 스킬](.agents/skills/deploy-ios/SKILL.md) |
 | 🔍 PR 리뷰 | [pr-review.md](docs/claude/pr-review.md) |
 | 🍎 Apple 프레임워크 · 스킬팩 | [apple-frameworks/INDEX.md](docs/claude/apple-frameworks/INDEX.md) |
 | 🛰️ OpenAPI 스캐폴딩 | [SWAGGER_AUTOMATION_GUIDE.md](docs/openapi/SWAGGER_AUTOMATION_GUIDE.md) |
 
-> 신규 합류자는 **빌드 & 실행** → **아키텍처** → **절대 규칙** 순서로 시작하세요.
+> 신규 합류자는 **빌드 & 실행** → **아키텍처** → **핵심 규칙** 순서로 시작하세요.
 
 ## 🔑 시크릿 설정
 

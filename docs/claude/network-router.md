@@ -5,7 +5,7 @@
 
 API Router는 **엔드포인트 메타데이터(Path / Method / Encoding)만** 책임집니다.
 **파라미터 키 이름과 직렬화 규칙은 Request/Query DTO가 캡슐화**합니다.
-`AppName/Features/*/Data/Router/` 에 동일하게 적용합니다.
+`AppName/Features/*/Data/Sources/Router/` 에 동일하게 적용합니다.
 
 - 작성자: 제옹(euijjang97)
 
@@ -75,8 +75,8 @@ case .addLink(_, let body):
 
 ## DTO 파일 위치
 
-- Body: `Features/{Feature}/Data/DTO/Request/{Name}RequestDTO.swift`
-- Query: `Features/{Feature}/Data/DTO/Request/{Name}Query.swift`
+- Body: `Features/{Feature}/Data/Sources/DTOs/Request/{Name}RequestDTO.swift`
+- Query: `Features/{Feature}/Data/Sources/DTOs/Request/{Name}Query.swift`
 
 ## 적용 범위
 

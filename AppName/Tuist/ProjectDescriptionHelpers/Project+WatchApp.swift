@@ -21,6 +21,7 @@ public func watchAppProject(
 ) -> Project {
     Project(
         name: name,
+        options: recommendedProjectOptions,
         settings: recommendedProjectSettings,
         targets: [
             .target(
@@ -35,6 +36,9 @@ public func watchAppProject(
                         // watchOS 앱의 CFBundleVersion도 호스트 앱과 일치해야 업로드가 통과한다.
                         "CFBundleVersion": .string("$(CURRENT_PROJECT_VERSION)"),
                         "WKCompanionAppBundleIdentifier": .string(companionBundleId),
+                        // 이 키가 없으면 빌드는 통과해도 시뮬레이터·기기 설치가 거부된다
+                        // ("WatchKit app ... missing either the WKWatchKitApp or WKApplication").
+                        "WKApplication": .boolean(true),
                         "UISupportedInterfaceOrientations": .array([
                             .string("UIInterfaceOrientationPortrait"),
                         ]),
@@ -43,7 +47,10 @@ public func watchAppProject(
                 sources: ["Sources/**"],
                 resources: ["Resources/**"],
                 entitlements: entitlements,
-                dependencies: dependencies
+                dependencies: dependencies,
+                // Tuist 기본값 `AccentColor` 는 Watch 쪽 카탈로그에 없어서
+                // "Accent color 'AccentColor' is not present in any asset catalogs" 경고를 낸다.
+                settings: .settings(base: ["ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": ""])
             )
         ]
     )

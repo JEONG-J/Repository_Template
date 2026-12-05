@@ -13,6 +13,7 @@ grep -rl --exclude-dir=.git 'com.example.appname' . | xargs sed -i '' 's/com\.ex
 grep -rl --exclude-dir=.git 'dev.example.' . | xargs sed -i '' 's/dev\.example\./dev.yourorg./g'
 grep -rl --exclude-dir=.git 'YOUR-ORG' . | xargs sed -i '' 's/YOUR-ORG/YourGithubOrg/g'
 grep -rl --exclude-dir=.git 'api.example.com' . | xargs sed -i '' 's/api\.example\.com/api.growly.com/g'
+grep -rl --exclude-dir=.git 'YOURTEAMID' . | xargs sed -i '' 's/YOURTEAMID/ABCDE12345/g'   # Apple Developer 팀 ID (DEVELOPMENT_TEAM)
 mv AppName/AppName.entitlements AppName/Growly.entitlements
 mv AppName Growly
 ```
@@ -27,7 +28,7 @@ mv AppName Growly
 - `README.md` — 슬로건·소개·Killer Features 3개·기술스택 이미지·조직도 이미지·팀 이름.
   `YOUR-ORG/YOUR-REPO` 는 1번 치환에서 이미 바뀐다.
 
-서버가 정수를 정수로 내려주는 프로젝트면 **절대 규칙 #2·#3(String 통일 / custom Codable)은 삭제**한다.
+서버가 정수를 정수로 내려주는 프로젝트면 **핵심 규칙 #2·#3(String 통일 / custom Codable)은 삭제**한다.
 
 ## 3. Tuist 스캐폴딩
 
@@ -49,6 +50,10 @@ cp Secrets/Secrets.xcconfig.template Secrets/Secrets.xcconfig
 make open
 ```
 
+배포 전에 `Tuist/ProjectDescriptionHelpers/Settings+Recommended.swift` 의 `MARKETING_VERSION`(기본 `1.0.0`)과
+`Makefile` 의 `MIN_BUILD_NUMBER`(기본 `1`)를 확인한다. 기존 앱을 이어받으면 App Store Connect 에 올라간
+마지막 빌드 번호보다 크게 잡는다. 배포 절차는 `deploy-ios` 스킬(`.agents/skills/deploy-ios/SKILL.md`).
+
 ## 4. 다듬을 문서
 
 복사 시 프로젝트 고유 내용이 남아 있는 곳:
@@ -64,19 +69,20 @@ make open
 ## 5. GitHub 설정
 
 - `.github/workflows/tuist-ci.yml` — 기본 브랜치가 `develop` 이 아니면 `on:` 수정.
-  Discord 알림을 쓰면 `DISCORD_WEBHOOK_URL` · `DISCORD_MENTION_ROLE_ID` 시크릿 등록,
-  안 쓰면 `notify` job 삭제. Firebase 쓰면 `GOOGLE_SERVICE_INFO_PLIST_BASE64` 등록.
+  Discord 알림을 쓰면 `DISCORD_WEBHOOK_URL` 시크릿 등록(`DISCORD_MENTION_ROLE_ID` 는 선택 — 없으면 멘션 없이 보내며
+  `@here` 는 쓰지 않는다), 안 쓰면 `notify` job 삭제. `notify` 는 실패 스텝·로그를 읽으려고 `actions: read` 권한을 쓴다. Firebase 쓰면 `GOOGLE_SERVICE_INFO_PLIST_BASE64` 등록.
 - `.github/ISSUE_TEMPLATE/*.yml` — 라벨이 저장소에 실제로 존재해야 한다. 없으면 먼저 만든다.
 
 ## 6. 포함된 것
 
 | 경로 | 내용 |
 |------|------|
-| `CLAUDE.md` | 규약 허브 (절대 규칙 + 레퍼런스 인덱스) |
+| `CLAUDE.md` | 규약 허브 (핵심 규칙 + 레퍼런스 인덱스) |
+| `AGENTS.md` | Codex 등 다른 에이전트용 진입점 (README → CLAUDE.md 를 읽게 한다) |
 | `docs/claude/` | 아키텍처·코딩스타일·디자인시스템·네트워크·DTO·Git워크플로·PR리뷰 |
-| `docs/claude/apple-frameworks/` | Apple 프레임워크 가이드 20종 (Liquid Glass, FoundationModels 등) + Apple 스킬팩 9종(reference 66종) |
-| `.claude/agents/`, `.claude/skills/`, `.agents/skills/` | Claude Code 에이전트·스킬 (심볼릭 링크 유지) |
-| `.github/` | 이슈 템플릿 6종 · PR 템플릿 · 배포 PR 템플릿 · Tuist CI |
+| `docs/claude/apple-frameworks/` | Apple 프레임워크 가이드 20종 (Liquid Glass, FoundationModels 등) + Apple 스킬팩 9종(reference 76종, Xcode 27.2 기준) |
+| `.claude/agents/`, `.claude/skills/`, `.agents/skills/` | Claude Code 에이전트·스킬 (배포 `deploy-ios` 포함, 심볼릭 링크 유지) |
+| `.github/` | 이슈 템플릿 6종 · PR 템플릿 · 배포 PR 템플릿 · Tuist CI (빌드·테스트·Discord 알림) |
 | `tools/openapi/` | OpenAPI → Swift 엔드포인트 스캐폴딩 스크립트 + 템플릿 |
 | `docs/openapi/` | 위 스캐폴딩 도구 사용 가이드 (Swagger 자동화) |
 | `AppName/` | Tuist 세팅 (Project/Workspace/Helpers/Makefile/mise/Secrets) |

@@ -2,9 +2,10 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-> **구조 안내**: 이 파일은 **핵심 요약 + 절대 규칙 + 레퍼런스 인덱스**만 담는 허브입니다.
+> **구조 안내**: 이 파일은 **프로젝트 요약 + 핵심 규칙 + 레퍼런스 인덱스**만 담는 허브입니다.
 > 주제별 상세 내용은 `docs/claude/` 로 분리되어 있으며, **필요할 때 해당 파일을 `Read` 로 열어** 참고합니다.
 > (컨텍스트 절약을 위해 `@import` 로 전체를 인라인하지 않습니다.)
+> 다른 에이전트(Codex 등)는 `AGENTS.md`를 진입점으로 삼아 이 파일을 그대로 저장소 지침으로 읽는다.
 >
 > **새 프로젝트 시작 시**: 아래 `{{ }}` 자리와 `AppName`/`com.example.appname` 플레이스홀더를
 > 실제 값으로 치환하고, 이 안내 블록은 지웁니다. 치환 대상 전체 목록은 `TEMPLATE_SETUP.md` 참고.
@@ -28,15 +29,15 @@ View ←→ ViewModel(@Observable) → UseCase(Protocol) → Repository → Data
 ```
 
 - **Presentation → Domain → Data** 단방향. 상위는 하위의 Protocol에만 의존 (DIP)
-- **Router**: AppRouter(모듈 간/딥링크) + Feature Router(내부 화면). Tab별 독립 `NavigationStack`
+- **Router**: `CoreRouting.PathStore`(탭별 독립 `NavigationPath`) + App의 `AppFlowViewModel`(앱 흐름 상태머신)·딥링크. Feature는 자기 목적지 타입을 자기 모듈에 두고 `.navigationDestination(for:)`을 자기 탭 스택에 등록한다 — Core → Feature, Feature → App 역방향 의존 금지
 - 상세: `docs/claude/architecture.md`
 
-## 절대 규칙 (항상 적용)
+## 핵심 규칙 (항상 적용)
 
 이 항목들은 위반 시 컴파일 에러·런타임 크래시·리뷰 반려로 이어지므로 **예외 없이 지킵니다.**
 
 1. **상태 관리는 `@Observable` 매크로만** — `@StateObject`/`@ObservedObject`/`@Published` 금지.
-   예외: 앱 생명주기 전역 관리자(`AppFlowViewModel`). View는 `@State private var viewModel` 패턴.
+   예외: 앱 생명주기 전역 관리자(`AppFlowViewModel`·`PathStore`·`ErrorHandler`·`UserSessionManager`). View는 `@State private var viewModel` 패턴.
 2. **서버 응답 정수는 전 레이어 `String` 통일** — 서버가 모든 정수를 String으로 직렬화하는 경우.
    Response DTO·Domain Model·Repository Protocol 파라미터까지 `String`. Int 변환은 연산 시점에만.
    (서버가 정수를 정수로 내려주는 프로젝트라면 이 규칙은 삭제한다.)
@@ -47,8 +48,8 @@ View ←→ ViewModel(@Observable) → UseCase(Protocol) → Repository → Data
 5. **Mock 데이터는 `#if DEBUG` 가드** — 릴리스 빌드 미포함.
 6. **Network Router에 인라인 딕셔너리 금지** — 파라미터는 Query/Body DTO로 캡슐화.
 7. **식별자에 의미 없는 숫자 접미사 금지** — `text1`/`btn2Color` 등 금지, 역할이 드러나는 이름 부여.
-8. **커밋·PR·이슈에 AI 작성 흔적(attribution) 절대 금지** — 커밋 메시지의 `Co-Authored-By` 라인,
-   PR·이슈 제목/본문의 `🤖 Generated with [Claude Code](...)` 푸터 등 AI가 작성했음을 드러내는 문구 일체 추가 금지.
+8. **커밋·PR·이슈에 AI 작성 흔적(attribution) 절대 금지** — `Co-Authored-By` 트레일러,
+   generated-by 푸터 등 AI가 작성했음을 드러내는 문구를 어떤 Git/GitHub 산출물에도 추가하지 않는다.
 9. **작업 브랜치명은 `{타입}/{이슈번호}` — 이슈를 먼저 만들고 그 번호를 쓴다.**
    타입은 이슈 템플릿과 1:1로 맞춘다: `feat` · `bug` · `design` · `refac` · `docs` · `chore`.
    (예: `docs/1203`, `feat/1195`) 설명형 브랜치명(`docs/repo-rename-links` 등) 금지.
@@ -65,7 +66,9 @@ View ←→ ViewModel(@Observable) → UseCase(Protocol) → Repository → Data
      ⚠️ `gh pr create --body "..."`는 템플릿을 불러오지 않는다 — 템플릿을 복사해 채운 뒤
      `--body-file`로 넘길 것. (섹션 표·예시: `docs/claude/git-workflow.md` "PR 본문 형식")
    - 이미 푸시한 브랜치명을 고쳐야 하면 GitHub 브랜치 rename API는 **열려 있던 PR을 닫아버리므로**, rename 후 새 PR을 만들고 닫힌 PR에 후속 PR 번호를 코멘트로 남긴다.
-   - 배포 브랜치는 예외: `testFlight/{번호}` · `release/{번호}` (순차 번호, 이슈번호 아님).
+   - 배포 브랜치는 예외: `release/{version}/{build}`(App Store · prod 서버) · `testflight/external/{version}/{build}`(외부 TestFlight · dev 서버).
+     빌드 번호는 `AppName/Makefile` 의 `MIN_BUILD_NUMBER` 이상, 두 계열을 합쳐 중복 금지. 브랜치 푸시가 Xcode Cloud를 트리거하며 배포 브랜치는 PR을 만들지 않는다.
+     절차는 `deploy-ios` 스킬(`.agents/skills/deploy-ios/SKILL.md`)과 `docs/claude/git-workflow.md` "배포 브랜치 전략"을 따른다.
 
 ## 코딩 스타일 (요약)
 
@@ -92,10 +95,12 @@ View ←→ ViewModel(@Observable) → UseCase(Protocol) → Repository → Data
 cd AppName && make bootstrap  # 최초 1회: mise + tuist 설치
 cd AppName && make open       # generate + Xcode 열기
 cd AppName && make test       # 테스트
+cd AppName && make build-watch # watchOS 앱 빌드
 cd AppName && make doctor     # 환경 진단
 ```
 
-- Tuist 버전은 `AppName/mise.toml` 로 고정
+- Tuist 버전은 `AppName/mise.toml`(`4.208.0`)로 고정
+- CI는 `.github/workflows/tuist-ci.yml` 하나(`develop` push/PR)이며 로컬과 같은 `AppName/Makefile`을 쓴다
 - 상세: `docs/claude/build-and-modules.md`, `AppName/MAKEFILE_GUIDE.md`
 
 ## 상세 레퍼런스 (필요 시 Read)
@@ -110,7 +115,8 @@ cd AppName && make doctor     # 환경 진단
 | Response DTO 디코딩 | `docs/claude/response-dto-decoding.md` | Response DTO 작성/수정 |
 | 디자인 시스템 & 성능 | `docs/claude/design-system.md` | UI/토큰/Glass/렌더링 최적화 |
 | 코딩 스타일 & 네이밍 | `docs/claude/coding-style.md` | 네이밍 판단이 필요할 때 |
-| Git Workflow | `docs/claude/git-workflow.md` | 브랜치/커밋/PR/이슈(템플릿·Type·Priority)/배포 |
+| Git Workflow | `docs/claude/git-workflow.md` | 브랜치/커밋/PR/이슈(템플릿·Type·Priority)/배포 브랜치 |
+| 배포 절차 (TestFlight/App Store) | `.agents/skills/deploy-ios/SKILL.md` | 배포 브랜치·빌드 번호·Xcode Cloud 서버 분기·develop 버전 동기화 |
 | PR 리뷰 규칙 & 체크리스트 | `docs/claude/pr-review.md` | PR 리뷰 작성 시 |
 
 Apple 프레임워크 API — 신규 Apple API를 다룰 때:
@@ -118,25 +124,12 @@ Apple 프레임워크 API — 신규 Apple API를 다룰 때:
 | 모음 | 인덱스 | 언제 읽나 |
 |------|--------|----------|
 | Apple 프레임워크 가이드(20종) | `docs/claude/apple-frameworks/INDEX.md` | `glassEffect`·`GlassEffectContainer`(Liquid Glass) · 툴바 신규 API · `AttributedString`/리치 텍스트 · FoundationModels(온디바이스 LLM) · SwiftData 상속 · `@MainActor`/actor/async 동시성 · Swift Charts 3D · WebKit·AlarmKit·MapKit·StoreKit 연동 |
-| Apple 스킬팩(9종 · reference 66종, Apple 원문) | `docs/claude/apple-frameworks/INDEX.md` §3 | **SwiftUI·App Intents 코드를 새로 쓰거나 리뷰할 때.** `@Observable`/`@State`/`@Binding` 소유권 · `@Environment`/`@Entry` 무효화 경고 · `ForEach`/`List` identity(`id: \.self` 안티패턴) · soft-deprecated API 확인(`NavigationView`, 구 `onChange`) · 조건부 `.if` 모디파이어 · 뷰 분해/init 비용 · `Animatable` · App Intents 스키마/`AppEnum` · UIKit 현대화 · Xcode 보안 빌드 설정 |
+| Apple 스킬팩(9종 · reference 76종, Apple 원문 · Xcode 27.2 정식(27B52) 번들과 동일) | `docs/claude/apple-frameworks/INDEX.md` §3 | **SwiftUI·App Intents 코드를 새로 쓰거나 리뷰할 때, 성능을 측정할 때.** `@Observable`/`@State`/`@Binding` 소유권 · `@Environment`/`@Entry` 무효화 경고 · `ForEach`/`List` identity(`id: \.self` 안티패턴) · soft-deprecated API 확인(`NavigationView`, 구 `onChange`) · 조건부 `.if` 모디파이어 · 뷰 분해/init 비용 · `Animatable` · App Intents 스키마/`AppEnum` · UIKit 현대화·창 크기 변경/iPhone Duo 대응 · Xcode 보안 빌드 설정(Enhanced Security·MTE·Checked Pointer Arithmetic) · `xctrace`(Instruments CLI)로 멈춤(hang)·CPU·메모리 분석 |
 
-기획·설계 문서 — **별도 레포로 분리한다**:
+기획·설계 문서 — 별도 기획 레포를 전제로 하지 않는다.
 
-| 대상 | 위치 | 언제 참고하나 |
-|------|------|--------------|
-| 기획 문서 레포 | {{기획 문서 레포 URL}} | 기능 설계 스펙·구현 계획·서버 전달용 명세를 읽거나 **새로 쓸 때** |
-
-- 폴더: `server/`(서버팀 전달용 API·푸시 명세) · `specs/`(기능 설계 스펙, PRD) · `plans/`(구현 계획)
-- 파일명: `{기능}_{제목}_{종류}.md` — 밑줄 3분할. (예: `푸시_푸시 딥링크_서버명세.md`)
-  맨 앞 기능 이름으로 정렬되므로 같은 기능의 문서가 한자리에 모인다.
-  종류는 `설계` · `PRD` · `구현계획` · `설계리뷰` · `서버명세` · `서버갭`.
-  **작성일은 파일명에 넣지 않는다** — 문서 본문 상단 `작성일:` 줄에 적는다.
-  고유명사·API 이름(`macOS`, `Command API`, `NavigationTitle`)은 원문 표기를 유지한다.
-- **새 기획·설계 문서는 이 레포에 쓴다** — 코드 레포(`docs/`)에 만들지 않는다.
-  코드 레포의 `docs/` 는 `.gitignore` 에 걸리기 쉬워 문서가 버전 관리 밖에 방치되는 사고가
-  잦다. 그래서 문서 축을 아예 분리한다.
-- 조회 수단: `gh api repos/YOUR-ORG/{{기획레포}}/contents/...` 또는 로컬 클론.
-- 코드 레벨 규약(아키텍처·코딩 스타일·빌드)은 분리 대상이 아니다 — `docs/claude/` 에 그대로 있다.
+- 현재 구현 상태와 코드 레벨 규약은 이 저장소의 `AppName/` 및 `docs/claude/`를 기준으로 확인한다.
+- 새 설계·구현 계획 문서를 요청받으면 목적에 맞는 저장 위치가 지정되어 있는지 먼저 확인한다. 저장소가 지정되지 않았다면 임의의 외부 레포를 가정하지 않는다.
 
 백엔드(서버) — API 연동·서버 상태 확인이 필요할 때:
 
@@ -144,6 +137,6 @@ Apple 프레임워크 API — 신규 Apple API를 다룰 때:
 |------|------|--------------|
 | 서버 레포 | {{서버 레포 URL}} | API 엔드포인트·요청/응답 스펙 확인, 서버 구현/배포 상태 점검, iOS DTO와 실제 응답이 어긋날 때 원인 추적 |
 
-- 조회 수단: `gh` CLI(`gh api repos/YOUR-ORG/{{서버레포}}/contents/...`) 또는 `WebFetch`.
+- 조회 수단: `gh api repos/YOUR-ORG/{{서버레포}}/contents/...` 또는 `gh search code --repo YOUR-ORG/{{서버레포}} ...`를 사용한다.
 - **읽기 전용으로만 사용** — 서버 레포에 커밋·PR·이슈를 만들지 않는다(메인테이너가 명시적으로 지시한 경우 제외).
-- 스펙 추측 금지: 필드명·타입·nullable 여부는 서버의 컨트롤러/DTO 실제 코드로 확인한 뒤 iOS Response DTO에 반영한다(절대 규칙 #2·#3과 함께 적용).
+- 스펙 추측 금지: 필드명·타입·nullable 여부는 서버의 컨트롤러/DTO 실제 코드로 확인한 뒤 iOS Response DTO에 반영한다(핵심 규칙 #2·#3과 함께 적용).

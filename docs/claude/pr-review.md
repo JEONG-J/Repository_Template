@@ -26,6 +26,7 @@
 
 5. **파일 배치 일관성**
    - Color 확장 등 시각적 매핑의 배치 위치(CoreDesignSystem vs CoreUIComponents)를 팀 내 통일
+     — 기준: 토큰·Typography·ButtonStyle 은 `CoreDesignSystem`, 도메인 열거형의 색/이미지 매핑은 `CoreUIComponents/Extensions`
 
 6. **머지 충돌 사전 감지**
    - 동일 파일을 여러 PR이 수정할 경우 머지 순서 조율 필요 명시
@@ -63,6 +64,8 @@ PR 리뷰는 **지적 사항이 있는 파일만** 아래 형식으로 작성한
 - [ ] **식별자에 의미 없는 숫자 접미사가 없는가** (`text1`, `value2`, `btn3Color` 등) — `docs/claude/coding-style.md` 참고
 - [ ] 약어가 도메인 표준(`id`, `URL`, `API` 등)을 제외하고 풀어 써졌는가
 - [ ] 같은 종류 데이터를 `xxx1`/`xxx2`로 펼치지 않고 컬렉션/enum으로 묶었는가
+- [ ] 비밀번호·토큰·인증코드 성격의 요청/응답 필드를 추가했다면 네트워크 로거의 마스킹 키 목록에도 넣었는가
+- [ ] DTO 파일에 `private extension KeyedDecodingContainer` 를 다시 정의하지 않고 `AppFoundation` 공용 헬퍼를 썼는가
 
 ## 테스트 코드 리뷰 기준
 

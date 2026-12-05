@@ -51,7 +51,7 @@ fi
 - 변경사항 분석 결과를 바탕으로 적절한 Type 선택
 - 예: `💄[Design] MyPage 섹션 컴포넌트화 및 주석 추가`
 - 예: `✨[Feat] Activity 출석 시스템 구현`
-- **`Co-Authored-By` 라인, "Generated with Claude Code" 등 AI attribution 절대 추가 금지** (CLAUDE.md 절대 규칙 #8)
+- **`Co-Authored-By` 라인, "Generated with Claude Code" 등 AI attribution 절대 추가 금지** (CLAUDE.md 핵심 규칙 #8)
 
 ### 3. PR 제목 생성
 
@@ -65,7 +65,7 @@ fi
   - 버그 수정 커밋 → Fix
   - 구조 개선 → Refactor
 
-**이모지 매핑 (`.claude/local.md` 참고):**
+**이모지 매핑 (`docs/claude/git-workflow.md` 참고):**
 - ✨ [Feat] - 새로운 기능 추가
 - 🐛 [Fix] - 버그 수정
 - ♻️ [Refactor] - 코드 리팩토링
@@ -101,7 +101,7 @@ fi
 여러 성격이 섞여 있으면 다음 우선순위로 **복수 라벨** 부여 가능:
 1. 가장 비중이 큰 변경(파일 수/줄 수)을 주 라벨로
 2. 부수적으로 추가된 성격(예: Feature + Refactor)도 함께 부여
-3. 배포 브랜치(`testFlight/*`, `release/*`)로의 PR이면 `🛫 TestFlight` 또는 `🚀 Release` 추가
+3. 배포 PR(요청받은 경우에 한함 — `testflight/external/*`, `release/*`)이면 `🛫 TestFlight` 또는 `🚀 Release` 추가
 
 **라벨 존재 여부는 사전 확인 필수** — 신규 라벨을 임의로 만들지 않습니다:
 
@@ -290,5 +290,5 @@ Feature 브랜치를 생성해주세요.
 
 ## 참고
 
-- `.claude/local.md` - PR 컨벤션
+- `docs/claude/git-workflow.md` - PR 컨벤션
 - `CLAUDE.md` - Git Workflow, Base branch 정보

@@ -25,13 +25,27 @@ make install           # SPM 의존성
 # 일상 작업
 make generate          # .xcworkspace 생성
 make open              # Xcode 열기 (없으면 자동 generate)
-make test              # xcodebuild 테스트
+make build             # Debug 빌드 (SCHEME=… 으로 모듈 단위)
+make build-watch       # watchOS 앱(AppNameWatchApp) 빌드
+make test              # xcodebuild 테스트 (SCHEME=… 으로 모듈 단위)
+make test-network      # CoreNetwork 단위+통합 테스트
+make pick / test-pick  # 스킴을 골라 빌드/테스트 (대화형)
+make graph             # 의존성 그래프(graph.png)
+make cache-warm        # Tuist 바이너리 캐시 워밍업
 make doctor            # 환경 진단 (mise/tuist/xcode 버전)
-make reset             # 꼬였을 때 전체 초기화
+make clean / clean-dd  # Tuist 산출물 / 로컬 DerivedData 제거
+make reset             # 꼬였을 때 전체 초기화 (clean + clean-dd)
 make help              # 전체 타겟 목록
 ```
 
 자세한 사용법은 `AppName/MAKEFILE_GUIDE.md` 참고.
+
+#### 빌드 번호 (`CURRENT_PROJECT_VERSION`)
+
+`Makefile`이 배포 브랜치명(`release/{version}/{build}` · `testflight/external/{version}/{build}`)의 끝 숫자를
+`TUIST_BUILD_NUMBER`로 넣어 `make generate` 시 `CURRENT_PROJECT_VERSION`에 반영한다. `MIN_BUILD_NUMBER` 미만이면
+`make`가 거부한다. 로컬 기본값은 `1`. 직접 지정은 `TUIST_BUILD_NUMBER=42 make generate`.
+Xcode Cloud에서는 `CI_BRANCH`로 브랜치명을 받는다. 배포 절차 전체는 `.agents/skills/deploy-ios/SKILL.md`.
 
 ## Tuist 모듈 구조 (AppName)
 
@@ -41,7 +55,7 @@ make help              # 전체 타겟 목록
 
 | 파일 | 역할 |
 |------|------|
-| `mise.toml` | Tuist 버전 고정 (현재 `4.155.0`) — 팀 전원 동일 버전 보장 |
+| `mise.toml` | Tuist 버전 고정 (현재 `4.208.0`) — 팀 전원 동일 버전 보장 |
 | `Makefile` | `mise exec -- tuist …` 래퍼. 모든 Tuist/xcodebuild 명령의 **표준 진입점** |
 | `MAKEFILE_GUIDE.md` | 팀원용 사용 가이드 |
 
@@ -61,14 +75,20 @@ AppName/
 ├── Tuist/
 │   ├── Package.swift              # SPM 외부 의존성 (Moya, Kingfisher)
 │   └── ProjectDescriptionHelpers/
-│       ├── Project+Core.swift     # Core 모듈 공통 헬퍼
-│       └── Project+Feature.swift  # Feature 모듈 공통 헬퍼
+│       ├── Project+Core.swift            # Core 모듈 공통 헬퍼 (coreProject)
+│       ├── Project+Feature.swift         # Feature 모듈 공통 헬퍼 (featureProject · 3타겟)
+│       ├── Project+WatchApp.swift        # watchOS 앱 헬퍼 (watchAppProject)
+│       ├── Project+WidgetExtension.swift # 위젯/Complication 익스텐션 헬퍼
+│       └── Settings+Recommended.swift    # 전역 빌드 설정 · MARKETING_VERSION · 빌드 번호 · 서명 팀
+├── Secrets/                       # Shared.xcconfig + Secrets.xcconfig(gitignore) — Secrets/README.md
+├── Scripts/                       # verify-secrets.sh
 ├── Core/                          # 공유 인프라 모듈
 │   ├── Foundation/                # 기반 유틸리티, Config
 │   ├── Network/                   # 네트워크 레이어 (Moya)
 │   ├── DesignSystem/              # 디자인 토큰, 색상
 │   ├── UIComponents/              # 공용 UI 컴포넌트 (Kingfisher)
-│   ├── DI/                        # 의존성 주입 컨테이너
+│   ├── DI/                        # CoreDI — DIContainer · `\.di` Environment 키
+│   ├── Routing/                   # CoreRouting — PathStore(탭별 NavigationPath) · NavigationTab
 │   ├── WatchConnectivity/         # iOS ↔ watchOS 통신 (워치 타겟 쓸 때만)
 │   └── WidgetShared/              # Widget-App 공유 모델 (위젯 쓸 때만)
 ├── Features/                      # 기능 모듈 — 프로젝트에 맞게 채운다
@@ -167,24 +187,35 @@ featureProject(
 )
 ```
 
-두 헬퍼 모두 리소스 파라미터(`dataResources`/`presentationResources`)를 선택적으로 받습니다.
+`coreProject` 는 `destinations`/`deploymentTargets`/`resources` 를, `featureProject` 는
+`domainDestinations`/`domainDeploymentTargets` 와 리소스(`dataResources`/`presentationResources`)를 선택적으로 받습니다.
+워치 앱은 `watchAppProject`, 위젯·Complication 은 `widgetExtensionProject`(`resources:`·`displayName:` 등) 헬퍼를 씁니다.
 `staticFramework` 는 Compile Sources 산출물이 소비 타겟까지 전파되지 않으므로, 런타임에 필요한
 자산(CoreML 모델, USDZ, JSON 시드 등)은 **별도 리소스 번들로 명시**해야 합니다. 소스만 넣고
 리소스를 빼면 빌드는 통과하고 런타임에 `nil` 로 터집니다.
 
 ### 외부 의존성
 
-| 패키지 | 버전 | 사용처 |
-|--------|------|--------|
-| Moya | 15.0.3 | CoreNetwork |
-| Kingfisher | 8.6.1 | CoreUIComponents |
+`AppName/Tuist/Package.swift` 기준. 버전은 `from:` 하한이며 실제 해석값은 `tuist install` 이 만드는 `Tuist/Package.resolved` 에 고정된다.
+
+| 패키지 | 버전 지정 | 사용처 |
+|--------|-----------|--------|
+| Moya | 15.0.3+ | CoreNetwork |
+| Kingfisher | 8.6.1+ | CoreUIComponents |
 | KakaoSDK (kakao-ios-sdk) | 2.27.0+ | CoreNetwork (`KakaoLoginManager`) |
 | GoogleSignIn-iOS | 9.1.0+ | CoreNetwork (`GoogleLoginManager`) |
+| firebase-ios-sdk (`FirebaseCore`·`FirebaseMessaging`) | 12.7.0+ | App 타겟 — FCM 푸시 |
+
+- 외부 의존성은 전부 `.staticFramework`(`productTypes: [:]`)라 ObjC 카테고리 유실을 막기 위해
+  전역 `OTHER_LDFLAGS` 에 `-ObjC` 가 들어 있다(`Settings+Recommended.swift`). `AppAuth`·`AppCheckCore`·
+  `Firebase` 타겟은 빈 `.o` 의 `has no symbols` 경고를 `-no_warning_for_no_symbols` 로 끈다(`Package.swift`).
 
 ### 주요 설정
 
-- **Tuist 버전**: `AppName/mise.toml` 고정 (`4.155.0`)
+- **Tuist 버전**: `AppName/mise.toml` 고정 (`4.208.0`)
 - **Deployment Target**: iOS 26.4 (`Project.swift` 기준, 전체 타겟 공통)
+- **버전**: `MARKETING_VERSION` 은 `Settings+Recommended.swift`(배포마다 develop 동기화 PR 로 올린다),
+  `CURRENT_PROJECT_VERSION` 은 배포 브랜치명에서 유도("빌드 번호" 참고). `DEVELOPMENT_TEAM`·`CODE_SIGN_STYLE` 도 매니페스트 고정
 - **Product Type**: 모든 모듈 `.staticFramework`
 - **Bundle ID**: Core → `dev.example.core.*` / Feature → `dev.example.feature.*.*`
 - **Workspace**: glob(`Core/*`, `Features/*`) + `AppNameWidget`, `AppNameWatchApp` 명시 포함

@@ -3,12 +3,25 @@ import PackageDescription
 
 #if TUIST
     import struct ProjectDescription.PackageSettings
+    import struct ProjectDescription.Settings
+
+    /// macOS·Catalyst 전용 소스는 iOS 빌드에서 `#if` 로 전부 빠져 빈 `.o` 가 된다.
+    /// staticFramework 를 묶는 libtool 이 그 빈 오브젝트마다 `has no symbols` 경고를 내므로
+    /// 서드파티 타겟에서만 끈다. dynamic 으로 바꾸면 `-ObjC` 링크 문제(Settings+Recommended)와 얽힌다.
+    private let silencedNoSymbolsWarning: Settings = .settings(
+        base: ["OTHER_LIBTOOLFLAGS": "$(inherited) -no_warning_for_no_symbols"]
+    )
 
     let packageSettings = PackageSettings(
         // Customize the product types for specific package product
         // Default is .staticFramework
         // productTypes: ["Alamofire": .framework,]
-        productTypes: [:]
+        productTypes: [:],
+        targetSettings: [
+            "AppAuth": silencedNoSymbolsWarning,
+            "AppCheckCore": silencedNoSymbolsWarning,
+            "Firebase": silencedNoSymbolsWarning,
+        ]
     )
 #endif
 
@@ -19,8 +32,7 @@ let package = Package(
         .package(url: "https://github.com/onevcat/Kingfisher.git", from: "8.6.1"),
         .package(url: "https://github.com/kakao/kakao-ios-sdk", from: "2.27.0"),
         .package(url: "https://github.com/google/GoogleSignIn-iOS", from: "9.1.0"),
-        // 원격 킬스위치(점검)·강제 업데이트(#946)의 RemoteConfig 소스.
-        // AppName(레거시)에서 검증된 버전(12.7.0)을 하한으로 하는 same-major 범위
+        // FCM 푸시(FirebaseCore·FirebaseMessaging). 12.7.0을 하한으로 하는 same-major 범위
         // (from:, 다른 패키지들과 동일한 버전 지정 스타일).
         .package(url: "https://github.com/firebase/firebase-ios-sdk", from: "12.7.0"),
     ]
